@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>22110179_NguyenMinhQuy_PHP-Lab01</title>
+    <style>
+        body { font-family: "Times New Roman", serif; max-width: 900px; margin: 24px auto; line-height: 1.45; color: #111; }
+        h1, h2, h3 { font-family: Arial, sans-serif; }
+        table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+        th, td { border: 1px solid #333; padding: 6px 8px; vertical-align: top; }
+        th { background: #f0f0f0; }
+        pre, code { font-family: Consolas, monospace; font-size: 13px; }
+        pre { background: #f7f7f7; padding: 12px; overflow: auto; border: 1px solid #ddd; }
+        .meta { background: #fafafa; padding: 12px 16px; border: 1px solid #ccc; }
+        @media print { body { margin: 12mm; } a { color: #000; } }
+    </style>
+</head>
+<body>
+    <h1>PHP-Lab01 — SmartCafe Billing</h1>
+    <h2>1. Thông tin sinh viên</h2>
+        <p><strong>MSSV:</strong> 22110179<br>
+        <strong>Họ tên:</strong> Nguyen Minh Quy<br>
+        <strong>Bài toán:</strong> Lựa chọn A — SmartCafe Billing<br>
+        <strong>GitHub:</strong> <a href="https://github.com/nmquys/PHP-Lab01/tree/main">https://github.com/nmquys/PHP-Lab01</a></p>
+
+    <h2>2. Environment</h2>
+    <ul>
+        <li>Editor: VS Code</li>
+        <li>PHP: 8.2.4 </li>
+        <li>Web: XAMPP Apache 2.4.56 (trạng thái Running cần chụp/xác nhận)</li>
+        <li>localhost URL: <a href="http://localhost/PHPLab01/">http://localhost/PHPLab01/</a></li>
+        <li><img src="/home/nmquys/Pictures/Screenshots/PhpLab01/apache-running.png" alt="Apache Running" style="max-width: 100%; height: auto;"></li>
+    </ul>
+
+    <h2>3. Problem &amp; Business Rules</h2>
+    <p>Tính hóa đơn một đơn đồ uống. Input mô phỏng bằng biến, không form/HTTP thật, không database, không OOP.</p>
+    <table>
+        <tr><th>Input</th><th>Giá trị</th><th>Type</th></tr>
+        <tr><td>$productName</td><td>Salt Coffee</td><td>string</td></tr>
+        <tr><td>$unitPrice</td><td>45000</td><td>int</td></tr>
+        <tr><td>$rawQuantity</td><td>"3"</td><td>string (data boundary)</td></tr>
+        <tr><td>$customerStatus</td><td>MEMBER</td><td>string</td></tr>
+        <tr><td>$productAvailable</td><td>true</td><td>bool</td></tr>
+        <tr><td>$specialNote</td><td>null</td><td>null</td></tr>
+    </table>
+<pre>const CURRENCY = "VND";
+const MEMBER_DISCOUNT_RATE = 0.10;
+const MEMBER_MIN = 90000;
+const PACKAGING_FEE_PER_ITEM = 2000;
+const SERVICE_RATE = 0.05;</pre>
+    <ol>
+        <li><code>$quantity = (int) $rawQuantity</code></li>
+        <li><code>$subtotal = $unitPrice * $quantity</code></li>
+        <li><code>$isMember = $customerStatus === "MEMBER"</code></li>
+        <li><code>$isDiscountEligible = $isMember &amp;&amp; $subtotal &gt;= MEMBER_MIN</code></li>
+        <li><code>$discount = $isDiscountEligible ? $subtotal * MEMBER_DISCOUNT_RATE : 0</code></li>
+        <li><code>$packagingFee = $quantity * PACKAGING_FEE_PER_ITEM</code></li>
+        <li><code>$afterDiscount = $subtotal - $discount</code></li>
+        <li><code>$serviceFee = $afterDiscount * SERVICE_RATE</code></li>
+        <li><code>$total = $afterDiscount + $packagingFee + $serviceFee</code></li>
+        <li>READY khi <code>$productAvailable &amp;&amp; $quantity &gt; 0 &amp;&amp; ($isMember || $isGuest)</code></li>
+    </ol>
+
+    <h2>4. Type Boundary</h2>
+    <ul>
+        <li><code>$rawQuantity</code> = <code>"3"</code>, type <code>string</code></li>
+        <li><code>$quantity</code> sau explicit cast = <code>3</code>, type <code>integer</code></li>
+        <li><code>$specialNote</code> có type <code>NULL</code>; <code>$productAvailable</code> có type <code>boolean</code></li>
+    </ul>
+<pre>$rawQuantity = "3";
+var_dump($rawQuantity);                 // string(1) "3"
+$rawQuantityType = gettype($rawQuantity); // string
+$quantity = (int) $rawQuantity;
+var_dump($quantity);                    // int(3)
+$quantityType = gettype($quantity);       // integer</pre>
+    <p>Giá trị nhìn bằng mắt đều là 3 nhưng type khác nhau. Arithmetic dùng <code>$quantity</code> sau khi cast. Đoạn trên minh họa ranh giới type; view hiện tại không hiển thị hai type này.</p>
+
+    <h2>5. Business Calculation (T1 Happy path)</h2>
+<pre>$subtotal = $unitPrice * $quantity; // 45000 * 3 = 135000
+$isMember = $customerStatus === "MEMBER";
+$isDiscountEligible = $isMember &amp;&amp; $subtotal &gt;= MEMBER_MIN;
+$discount = $isDiscountEligible ? $subtotal * MEMBER_DISCOUNT_RATE : 0; // 13500
+$afterDiscount = $subtotal - $discount; // 121500
+$packagingFee = $quantity * PACKAGING_FEE_PER_ITEM; // 6000
+$serviceFee = $afterDiscount * SERVICE_RATE; // 6075
+$total = $afterDiscount + $packagingFee + $serviceFee; // 133575
+$canOrder = $productAvailable &amp;&amp; ($quantity &gt; 0) &amp;&amp; ($isMember || $isGuest);</pre>
+    <table>
+        <tr><th>Biến</th><th>Giá trị</th></tr>
+        <tr><td>quantity</td><td>3</td></tr>
+        <tr><td>subtotal</td><td>135000</td></tr>
+        <tr><td>discount</td><td>13500</td></tr>
+        <tr><td>packagingFee</td><td>6000</td></tr>
+        <tr><td>serviceFee</td><td>6075</td></tr>
+        <tr><td>total</td><td>133575</td></tr>
+        <tr><td>status</td><td>READY TO ORDER</td></tr>
+    </table>
+    <p>Operators: arithmetic <code>* - +</code>, assignment <code>= .=</code>, comparison <code>&gt;= &gt;</code>, strict <code>===</code>, logical <code>&amp;&amp; ||</code>, concatenation <code>.</code>, parentheses cho total.</p>
+
+    <h2>6. Web Receipt</h2>
+    <img src="/home/nmquys/Pictures/Screenshots/PhpLab01/PhpLab01-output.png" alt="Web Receipt" style="max-width: 100%; height: auto;">
+    <p>Đoạn view chính trong <code>views/receipt.php</code>:</p>
+<pre>&lt;tr class="total"&gt;
+    &lt;th&gt;Total&lt;/th&gt;
+    &lt;td&gt;&lt;?= $total ?&gt; &lt;?= CURRENCY ?&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;td class="&lt;?= $canOrder ? 'ready' : 'blocked' ?&gt;"&gt;
+    &lt;?= $orderStatus ?&gt;
+&lt;/td&gt;</pre>
+
+    <h2>7. Manual Test Matrix</h2>
+    <table>
+        <tr><th>Case</th><th>Input</th><th>Expected</th><th>Actual</th><th>Kết luận</th></tr>
+        <tr><td>T1 Happy</td><td>"3" MEMBER stock=true</td><td>133575 / READY</td><td>133575 / READY</td><td>Pass</td></tr>
+        <tr><td>T2 No benefit</td><td>"3" GUEST stock=true</td><td>147750 / READY (discount=0)</td><td>147750 / READY</td><td>Pass</td></tr>
+        <tr><td>T3 Boundary</td><td>"2" MEMBER (subtotal=90000)</td><td>89050 / READY (discount vì &gt;=)</td><td>89050 / READY</td><td>Pass</td></tr>
+        <tr><td>T4 Blocked</td><td>"0" MEMBER stock=true</td><td>BLOCKED vì hasValidQuantity=false</td><td>BLOCKED</td><td>Pass</td></tr>
+    </table>
+    
+
+    <h2>8. Professional Refactor</h2>
+    <p>Cấu trúc Professional hiện có trong workspace:</p>
+<pre>PHPLab01/
+├── index.php
+├── config/constants.php
+├── data/smartcafe-data.php
+├── src/smartcafe.php
+├── views/receipt.php
+└── .gitignore</pre>
+    <table>
+        <tr><th>Folder / File</th><th>Loại</th><th>Ý nghĩa / Vai trò</th><th>Nội dung nên chứa</th></tr>
+        <tr>
+            <td><code>PHPLab01/</code></td>
+            <td>Root project</td>
+            <td>Thư mục gốc của bài thực hành SmartCafe Billing.</td>
+            <td>Source code, cấu hình, dữ liệu, giao diện, tài liệu và file quản lý Git.</td>
+        </tr>
+        <tr>
+            <td><code>index.php</code></td>
+            <td>Entry point</td>
+            <td>Điểm bắt đầu khi mở ứng dụng trên trình duyệt; điều phối các phần của ứng dụng.</td>
+            <td>Dùng <code>require_once</code> nạp constants, sample data, business logic và receipt theo đúng thứ tự.</td>
+        </tr>
+        <tr>
+            <td><code>config/</code></td>
+            <td>Folder cấu hình</td>
+            <td>Chứa các cấu hình và constant dùng chung.</td>
+            <td>Rule cố định của hóa đơn; không đặt input theo từng đơn hay business logic tại đây.</td>
+        </tr>
+        <tr>
+            <td><code>config/constants.php</code></td>
+            <td>Config file</td>
+            <td>Khai báo các constant dùng xuyên suốt project.</td>
+            <td><code>CURRENCY</code>, <code>MEMBER_DISCOUNT_RATE</code>, <code>MEMBER_MIN</code>, <code>PACKAGING_FEE_PER_ITEM</code>, <code>SERVICE_RATE</code>.</td>
+        </tr>
+        <tr>
+            <td><code>data/</code></td>
+            <td>Folder dữ liệu</td>
+            <td>Chứa input mẫu của đơn SmartCafe.</td>
+            <td>Dữ liệu sản phẩm, số lượng thô, trạng thái khách hàng, tình trạng còn hàng và ghi chú.</td>
+        </tr>
+        <tr>
+            <td><code>data/smartcafe-data.php</code></td>
+            <td>Data file</td>
+            <td>Chuẩn bị input cho một hóa đơn mẫu; giữ dữ liệu đầu vào riêng với phần xử lý.</td>
+            <td><code>$productName</code>, <code>$unitPrice</code>, <code>$rawQuantity</code>, <code>$customerStatus</code>, <code>$productAvailable</code>, <code>$specialNote</code>. <code>$rawQuantity</code> được giữ dạng string trước khi cast.</td>
+        </tr>
+        <tr>
+            <td><code>src/</code></td>
+            <td>Folder business logic</td>
+            <td>Chuyển input thành kết quả nghiệp vụ của hóa đơn.</td>
+            <td>Type inspection và casting, phép tính subtotal/discount/fees/total, kiểm tra điều kiện đặt hàng và tạo text receipt.</td>
+        </tr>
+        <tr>
+            <td><code>src/smartcafe.php</code></td>
+            <td>Logic file</td>
+            <td>Xử lý business logic cho hóa đơn SmartCafe.</td>
+            <td>Tính <code>$subtotal</code>, <code>$discount</code>, <code>$packagingFee</code>, <code>$serviceFee</code>, <code>$total</code>; xác định <code>$canOrder</code> và <code>$orderStatus</code>.</td>
+        </tr>
+        <tr>
+            <td><code>views/</code></td>
+            <td>Folder presentation</td>
+            <td>Chứa phần trình bày kết quả ra HTML.</td>
+            <td>Markup giao diện và PHP shorthand để hiển thị dữ liệu đã được tính.</td>
+        </tr>
+        <tr>
+            <td><code>views/receipt.php</code></td>
+            <td>View file</td>
+            <td>Hiển thị hóa đơn và trạng thái đặt hàng cho người dùng.</td>
+            <td>Tên sản phẩm, giá, số lượng, subtotal, discount, các loại phí, total và trạng thái qua <code>&lt;?= ... ?&gt;</code>; không chứa công thức tính toán nghiệp vụ.</td>
+        </tr>
+        <tr>
+            <td><code>.gitignore</code></td>
+            <td>Git configuration</td>
+            <td>Khai báo file hoặc thư mục Git không cần theo dõi.</td>
+            <td>File hiện đang trống; có thể bổ sung file tạm của IDE/OS, log hoặc dữ liệu local nếu project phát sinh các file đó.</td>
+        </tr>
+    </table>
+    <p>T1–T4 đã được ghi nhận cho behavior; cần chạy lại để xác nhận sau refactor.</p>
+
+    <h2>9. Git/GitHub</h2>
+    <p>Ảnh evidence bên dưới ghi nhận commit và kết quả <code>git status</code> sau cùng của project tại thời điểm chụp. Repository: <a href="https://github.com/nmquys/PHP-Lab01">github.com/nmquys/PHP-Lab01</a>.</p>
+    <img src="/home/nmquys/Pictures/Screenshots/PhpLab01/git-commit.png" alt="Bằng chứng Git commit và trạng thái Git sau cùng" style="max-width: 100%; height: auto;">
+        
+
+    <h2>10. Problem Solving</h2>
+    <h3>2.1 Raw string có khoảng trắng</h3>
+    <p><strong>Vấn đề:</strong> " 3 " vẫn cast được thành số. <strong>Risk:</strong> tưởng input đã sạch. <strong>Cách làm:</strong> <code>$trimmedQuantity = trim($rawQuantity)</code> rồi <code>(int)</code>; giữ tên raw vs clean. Dump type trước/sau. Chuỗi rỗng: <code>(int)"" = 0</code> → BLOCKED; xác nhận với BA trước khi tự đặt rule empty=0.</p>
+    <h3>2.2 Threshold &gt;= thành &gt;</h3>
+    <p>Đổi <code>$subtotal &gt;= MEMBER_MIN</code> thành <code>&gt;</code>. T3 (đúng 90000) Expected: discount 0. Test số lớn không phát hiện regression biên.</p>
+    <h3>2.3 === và type mismatch</h3>
+    <p><code>"1" === 1</code> là false. Không đổi thành <code>==</code> chỉ để test pass (juggling). Nếu contract là int: cast ở data boundary rồi <code>=== 1</code>.</p>
+    <h3>2.4 Constant tỷ lệ 10 thay 0.10</h3>
+    <p>Phí/thuế lớn gấp 100, total tăng mạnh. Constant ảnh hưởng mọi đơn. Test: quantity=1, so sánh serviceFee với 5% afterDiscount.</p>
+    <h3>2.5 Công thức dài</h3>
+    <p>Vẫn chạy nhưng khó debug. Dùng <code>$subtotal $afterDiscount $packagingFee $serviceFee $total</code> và parentheses.</p>
+    <h3>2.6 Refactor đổi behavior</h3>
+    <p>So constants, raw data, giá trị sau cast, intermediate, HTML. <code>require_once</code> sai thứ tự → constant chưa có. Chạy lại Test Matrix.</p>
+    <h3>2.7 View tự tính</h3>
+    <p>Vi phạm src=logic / view=display. Hai công thức → hai kết quả. View chỉ <code>&lt;?= $total ?&gt;</code>.</p>
+    <h3>2.8 Remote có commit mới</h3>
+    <p><code>git pull</code> → sửa → chạy PHP → add → commit → push. Conflict xong phải test lại 4 cases. Commit nhỏ dễ review.</p>
+
+    <h2>11. Interview Questions</h2>
+    <ol>
+        <li><code>&lt;?php</code> mở khối PHP; <code>;</code> kết thúc statement. Thiếu ; parser hay báo ở token kế tiếp.</li>
+        <li>Variable đổi được; const không đổi, không có $, UPPER_SNAKE_CASE — dùng cho tax/discount/fee.</li>
+        <li>Bắt đầu $, không bắt đầu số, case-sensitive. <code>$price</code> ≠ <code>$Price</code>.</li>
+        <li>Dynamic typing: cùng biến có thể chứa string rồi int.</li>
+        <li><code>echo</code> in giá trị; <code>var_dump</code> in giá trị và type.</li>
+        <li>string Salt Coffee; int 45000; float 0.05/serviceFee; bool true; null specialNote.</li>
+        <li>Explicit casting <code>(int)</code> trước arithmetic, không lệ thuộc juggling.</li>
+        <li>Juggling tự đổi type; <code>"3abc" * 2</code> có thể ra 6 — nguy hiểm.</li>
+        <li><code>==</code> juggling; <code>===</code> value+type. <code>"1"==1</code> true, <code>"1"===1</code> false.</li>
+        <li><code>*</code> subtotal/fee; <code>-</code> discount; <code>+</code> cộng phí.</li>
+        <li><code>&amp;&amp;</code> cho gate: mọi điều kiện phải đúng mới READY.</li>
+        <li><code>.</code> và <code>.=</code> nối string; PHP không dùng <code>+</code> để nối.</li>
+        <li><code>*</code> trước <code>+</code>; thiếu ngoặc tính sai tax. Dùng parentheses.</li>
+        <li><code>&lt;?= ?&gt;</code> in ra HTML; không nhồi business logic.</li>
+        <li>Bỏ <code>?&gt;</code> file PHP thuần tránh whitespace thừa.</li>
+        <li>CLI debug nhanh; Apache xem HTML trên localhost.</li>
+        <li>index điều phối; config constants; data raw; src tính; views HTML.</li>
+        <li><code>$rawQuantity</code> vs <code>$quantity</code> tách biên bẩn/sạch.</li>
+        <li><code>require_once</code> ghép file, không nạp trùng.</li>
+        <li>add stage; commit snapshot; pull lấy remote; push gửi lên GitHub.</li>
+    </ol>
+    <h3>Code interview</h3>
+    <p><strong>A.</strong> Thiếu ; sau 45000; lỗi gần dòng quantity. Sửa <code>$price = 45000;</code></p>
+    <p><strong>B.</strong> <code>string(1) "3"</code> rồi <code>int(3)</code>.</p>
+    <p><strong>C.</strong> true rồi false — == vs ===.</p>
+    <p><strong>D.</strong> Sai +. Đúng: <code>$product . ": " . $total . " VND"</code></p>
+    <p><strong>E.</strong> Tax đang chỉ nhân shipping. Đúng: <code>$beforeTax = $subtotal - $discount + $shipping; $total = $beforeTax * (1 + TAX_RATE);</code></p>
+    <p><strong>F.</strong> View đang tính. Chuyển về src, view chỉ in <code>$total</code>.</p>
+
+    <h2>12. Self-check</h2>
+    <p>Đã chuẩn bị: bài toán SmartCafe Professional, constants/input/calculation, nội dung type boundary, bốn test cases và các câu trả lời Phần 2–3. Thông tin sinh viên, repository và localhost URL đã được điền theo dữ liệu hiện có.</p>
+    
+</body>
+</html>
