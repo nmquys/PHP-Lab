@@ -1,0 +1,140 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>PHPLab04 Report</title><style>@page{size:A4;margin:15mm}body{font:10pt Arial,sans-serif;color:#172033;line-height:1.42}h1{font-size:22pt;color:#15345b}h2{font-size:15pt;color:#15345b;page-break-after:avoid}h3{font-size:12pt;color:#244b76;page-break-after:avoid}table{border-collapse:collapse;width:100%;font-size:7.5pt;table-layout:fixed}tr{page-break-inside:avoid}td,th{border:1px solid #aab5c4;padding:4px;vertical-align:top;overflow-wrap:anywhere}th{background:#e8eef7}img{max-width:100%;max-height:58mm;object-fit:contain;display:block;margin:6px auto}figure{display:inline-block;vertical-align:top;width:47%;margin:5px 1%;text-align:center;page-break-inside:avoid}figcaption{font-size:7pt;color:#526174}code{font:8.5pt monospace;background:#f1f3f5;padding:1px 3px}li{margin:3px 0}</style></head><body>
+<h1>PHPLab04 — OOP MVC and Routing</h1>
+<p><strong>MSSV:</strong> 22110179</p>
+<p><strong>Lớp:</strong> Chưa cập nhật</p>
+<p><strong>GitHub repository:</strong> <a href="https://github.com/nmquys/PHP-Lab/tree/PHPLab04">nmquys/PHP-Lab (nhánh PHPLab04)</a></p>
+<p><strong>Môi trường:</strong> PHP 8.3, MariaDB 10.11, Brave Browser. Ứng dụng được kiểm tra bằng PHP built-in server; phần kiểm tra riêng trên XAMPP/Apache chưa thực hiện.</p>
+<h2>1. Phạm vi triển khai</h2>
+<p>Bài gồm MiniShop MVC theo Instruction và ClubHub theo Requirement. MiniShop source nằm tại <code>../minishop-mvc/</code>; ClubHub nằm tại <code>../clubhub/</code>. Web root của từng ứng dụng là <code>public/</code>, URL đi qua front controller, route tách biệt controller/model/view. ClubHub dùng entity <code>Event</code>, model PDO, interface <code>TicketPricing</code> và các implementation Standard/EarlyBird/Group. Các thao tác ghi yêu cầu CSRF; đăng ký dùng transaction và khóa row sự kiện.</p>
+<h2>2. Kiến trúc và giải thích code</h2>
+<ul>
+<li><code>public/index.php</code> khởi tạo autoload, session và Router; cấu hình Apache hướng request về front controller. Chỉ <code>public/</code> được expose.</li>
+<li><code>Router</code> ánh xạ <code>{id}</code> thành capture regex, gọi controller theo method. Route cụ thể như <code>/events/create</code> phải đứng trước <code>/events/{id}</code>; URL khớp path nhưng sai method trả 405 và <code>Allow</code>.</li>
+<li><code>Controller</code>/<code>Model</code> là lớp abstract. Controller điều phối, Model giữ SQL prepared statements; View chỉ render dữ liệu đã escape.</li>
+<li><code>Database::connection()</code> dùng static PDO dùng chung trong request thay vì tạo kết nối cho mỗi model.</li>
+<li><code>Event</code> đóng gói dữ liệu trong property private; setter/entity validation chặn giá trị sai, <code>DateTimeImmutable</code> giữ thời gian bất biến.</li>
+<li><code>TicketPricing</code> khai báo <code>code</code>, <code>label</code>, <code>isAvailable</code>, <code>price</code>. <code>Tickets</code> cung cấp danh sách implementation; controller/view không cần nhánh if theo mã vé.</li>
+<li><code>RegistrationModel::register()</code> khóa event bằng <code>SELECT … FOR UPDATE</code>, kiểm tra trạng thái/chỗ/duplicate/loại vé, lưu <code>price_paid</code> trong transaction. Unique <code>(event_id,user_id)</code> là lớp bảo vệ duplicate cuối cùng.</li>
+</ul>
+<h3>Thiết kế ClubHub</h3>
+<p><strong>Schema:</strong> <code>users</code> giữ tài khoản/role; <code>events</code> giữ nội dung, thời gian, capacity, giá và <code>created_by</code>; <code>registrations</code> nối user với event, lưu <code>pricing</code> và snapshot <code>price_paid</code>. <code>username</code>/<code>email</code> unique; <code>(event_id,user_id)</code> unique; FK event/user ngăn dữ liệu mồ côi. Xoá event có registration bị application chặn; user bị xoá thì <code>created_by</code> set null.</p>
+<p><strong>Luồng lớp:</strong> <code>public/index.php → Router → Controller → Model/Entity/Service → View</code>. <code>Controller</code> và <code>Model</code> là abstract; <code>EventController</code>/<code>RegistrationController</code> gọi <code>EventModel</code>/<code>RegistrationModel</code>; <code>TicketPricing</code> có <code>StandardPricing</code>, <code>EarlyBirdPricing</code>, <code>GroupPricing</code>, được đăng ký qua <code>Tickets</code>. PDO singleton nằm ở <code>Database</code>.</p>
+<p><strong>Phân quyền:</strong> guest xem trang chủ/danh sách/chi tiết và login/register; user đăng ký, xem/huỷ lượt của chính mình; admin CRUD event, upload ảnh và xem attendees/doanh thu. Mọi thao tác ghi dùng POST + CSRF; quyền được kiểm tra ở server, không chỉ dựa vào nút ẩn trong view.</p>
+<p>Phần minh chứng mã nguồn tập trung vào front controller và thứ tự route (E01–E02), entity <code>Event</code> và validation (E03), lớp nền <code>Controller</code>/<code>Model</code> (E04), kết nối PDO dùng chung (E05), các loại vé và đa hình (E06), transaction đăng ký (E07), kiểm tra quyền huỷ (E08), form lỗi (E09), trang lượt đăng ký và danh sách người tham gia (E10). Ảnh GitHub được bổ sung ở phần minh chứng bên dưới (E11).</p>
+<h2>3. Problem Solving — nguyên nhân, nơi sửa, kiểm tra</h2>
+<ol>
+<li><strong>2.1 <code>/events/create</code> bị nhầm id:</strong> <code>Router::dispatch()</code> quét route theo thứ tự; <code>{id}</code> rộng có thể nhận <code>create</code>. Đặt route tĩnh trong <code>config/routes.php</code> trước route tham số; thêm ràng buộc numeric cho id nếu thiết kế Router hỗ trợ. Kiểm tra GET create trả form (admin) và <code>/events/999</code> trả 404.</li>
+<li><strong>2.2 Controller béo:</strong> <code>EventController::index()</code> không nên query SQL, ghép HTML hay tính giá. SQL chuyển <code>EventModel::search()</code>, HTML chuyển <code>app/views/events/index.php</code>, giá chuyển <code>TicketPricing</code> implementations. Kiểm tra controller chỉ parse/whitelist query rồi gọi model và render.</li>
+<li><strong>2.3 Property public:</strong> <code>app/models/Event.php</code> dùng private properties + setters (capacity 1..1000, price 0..1.000.000), getters; <code>fromInput()</code> gom lỗi form. Kiểm tra <code>setCapacity(0)</code> ném InvalidArgumentException và form invalid trả 422.</li>
+<li><strong>2.4 Tranh chỗ cuối:</strong> <code>RegistrationModel::register()</code> transaction, lock event <code>FOR UPDATE</code>, count/check/insert/commit; unique <code>(event_id,user_id)</code> bảo vệ trùng đăng ký một user. Đã chạy hai PHP process đồng thời với capacity=1: một đăng ký được nhận, một bị từ chối, tổng count=1; dữ liệu thử được dọn.</li>
+<li><strong>2.5 Vé thành viên miễn phí:</strong> cách nhánh elseif đòi sửa controller/view/model; cách đa hình thêm <code>MemberPricing.php</code> implements TicketPricing + đăng ký một entry trong <code>Tickets::all()</code>. Thêm class đóng rộng với mở rộng, không sửa code tiêu thụ abstraction (Open/Closed). Test <code>isAvailable()</code> và <code>price()</code> qua Tickets.</li>
+<li><strong>2.6 Giả mạo early ticket:</strong> <code>RegistrationController::store()</code> chỉ nhận code từ <code>Tickets::find()</code>, còn <code>RegistrationModel::register()</code> kiểm tra lại <code>isAvailable()</code> trong transaction. DevTools có thể thêm input nhưng server vẫn từ chối vé không áp dụng; đã thử event còn 3 ngày.</li>
+<li><strong>2.7 Thiếu root <code>.htaccess</code>:</strong> Apache có thể không rewrite path đến front controller hoặc expose source. Bổ sung root rewrite/deny rules theo sample <code>.htaccess</code>, cấu hình document root <code>public/</code>; truy cập <code>/config/config.php</code> và <code>/database/schema.sql</code> phải không trả nội dung. Config route đã kiểm tra 404.</li>
+<li><strong>2.8 Admin đổi giá sau đăng ký:</strong> <code>RegistrationModel::register()</code> tính một lần rồi lưu <code>price_paid</code>; attendees và my-events dùng snapshot nên sửa <code>events.price</code> không đổi vé đã mua. Kiểm tra bằng đăng ký rồi đổi giá và so sánh lịch sử.</li>
+<li><strong>2.9 Nút huỷ là GET:</strong> GET có thể bị crawler/CSRF kích hoạt. View gửi POST form kèm CSRF tới <code>/registrations/{id}/cancel</code>; controller xác minh login, token, owner và event chưa diễn ra. Kiểm tra khác user 403, event quá giờ bị chặn, chủ hợp lệ được redirect 303.</li>
+<li><strong>2.10 Mỗi Model tự <code>new PDO</code>:</strong> tăng kết nối và chia transaction. <code>Database::connection()</code> static singleton trả cùng PDO trong request; các model kế thừa <code>Model</code> nhận kết nối ở constructor. Có thể xác minh hai model dùng cùng connection identity.</li>
+</ol>
+<h2>4. Interview Questions — trả lời đầy đủ</h2>
+<h3>3.1 OOP / MVC / Routing fundamentals</h3>
+<ul>
+<li><strong>Q01 — Class, object, <code>$this</code>:</strong> Class là khuôn mô tả thuộc tính/hành vi; object là instance cụ thể. <code>$this</code> trỏ tới object hiện tại, ví dụ trong <code>Event::setPrice()</code> dùng <code>$this-&gt;price</code> để cập nhật chính Event đó.</li>
+<li><strong>Q02 — Visibility:</strong> <code>public</code> truy cập mọi nơi, <code>protected</code> trong class và class con, <code>private</code> chỉ trong class khai báo. <code>Controller::view()</code> là <code>protected</code> để controller con có thể render view, còn code bên ngoài không gọi tùy tiện.</li>
+<li><strong>Q03 — Encapsulation:</strong> Giấu trạng thái và chỉ cho thay đổi qua API kiểm tra invariant. <code>Event</code> private capacity/setter chặn 0 hoặc thấp hơn số đăng ký; property public cho phép trạng thái sai không qua validation.</li>
+<li><strong>Q04 — Constructor promotion:</strong> <code>public function __construct(public readonly int $id) {}</code> tương đương khai báo property trong class rồi gán <code>$this-&gt;id = $id</code> trong constructor. <code>User</code> dùng promoted readonly identity fields.</li>
+<li><strong>Q05 — Inheritance/abstract:</strong> Controller và Model gom hành vi chung; class con tái sử dụng <code>view()/redirect()/toId()</code> hoặc kết nối/CRUD. Dùng abstract class khi muốn chia sẻ implementation nhưng không cho khởi tạo lớp cơ sở trực tiếp.</li>
+<li><strong>Q06 — Static và binding:</strong> Static thuộc class, không phụ thuộc instance; dùng cho Database singleton/Auth/Tickets. <code>self::</code> neo vào class khai báo, <code>static::</code> late static binding theo subclass — Model dùng <code>static::$table</code> để lớp con chọn bảng.</li>
+<li><strong>Q07 — Interface:</strong> Interface là hợp đồng method; abstract class có thể chứa state/implementation chia sẻ. Một class PHP có thể <code>implements</code> nhiều interface.</li>
+<li><strong>Q08 — Polymorphism:</strong> Nhiều implementation được gọi qua một kiểu chung. <code>Tickets::availableFor()</code> rồi view gọi <code>$ticket-&gt;price($event)</code> mà không cần biết Standard/EarlyBird/Group.</li>
+<li><strong>Q09 — Readonly:</strong> PHP 8.1 readonly property chỉ gán một lần. User identity/role là snapshot phù hợp; Event cần setter có validation vì admin sửa dữ liệu sự kiện.</li>
+<li><strong>Q10 — Exception và form errors:</strong> Setter/constructor ném <code>InvalidArgumentException</code> khi một invariant bị vi phạm. <code>Event::fromInput()</code> gom lỗi theo field để form trả 422 và hiển thị tất cả lỗi một lần; khi tạo object hợp lệ, setter vẫn là lớp bảo vệ cuối.</li>
+<li><strong>Q11 — MVC:</strong> Model chứa truy vấn/lưu dữ liệu; View render dữ liệu và escape output; Controller đọc request, check auth/CSRF, gọi Model/service rồi chọn response. Không viết SQL trong View/controller và không dựng HTML trong Model.</li>
+<li><strong>Q12 — Front controller:</strong> <code>public/index.php</code> là một entry point bootstrap/router. So với mỗi trang PHP riêng ở Lab03, mọi request đi qua cùng auth/error/config/security setup và URL không lộ cấu trúc file nội bộ.</li>
+<li><strong>Q13 — Regex route:</strong> <code>/events/{id}/edit</code> được chuyển thành <code>#^/events/([^/]+)/edit$#</code>. <code>^</code>/<code>$</code> bắt toàn bộ path, tránh match một phần như <code>/events/1/edit/extra</code>.</li>
+<li><strong>Q14 — HTTP status:</strong> 404 khi path/id không tồn tại; 405 khi path có nhưng method sai (kèm Allow); 403 khi đăng nhập nhưng thiếu quyền/ownership; redirect 303 về login khi cần xác thực.</li>
+<li><strong>Q15 — Autoload:</strong> <code>spl_autoload_register()</code> nhận tên class và require file tương ứng khi class được dùng. Quy ước file/class trùng tên, thư mục tuân theo nhóm core/models/controllers/services để ánh xạ ổn định.</li>
+</ul>
+<h3>3.2 Code Reading &amp; Code Fixing</h3>
+<ul>
+<li><strong>C1 — Router regex:</strong> <code>(.+)</code> có thể ăn <code>/</code> và regex không neo nên match dư. Đổi thành <code>([^/]+)</code>, thêm <code>^...$</code>; quote separator/pattern an toàn và giữ route tĩnh <code>/events/create</code> trước <code>/events/{id}</code>.</li>
+<li><strong>C2 — Public Event:</strong> Property public cho phép capacity âm. Dùng private fields, constructor/setter validate, ví dụ <code>setCapacity()</code> gọi <code>capacityError()</code> và ném <code>InvalidArgumentException</code>; dữ liệu form dùng <code>fromInput()</code> để trả lỗi theo field.</li>
+<li><strong>C3 — Bảng sai:</strong> Thay <code>self::$table</code> bằng <code>static::$table</code> để late static binding lấy <code>EventModel::$table</code>.</li>
+<li><strong>C4 — Controller vi phạm MVC/security:</strong> Đang tạo PDO trong action, nội suy SQL id, echo HTML và tính pricing bằng if. Sửa thành parse ID/404 ở controller; <code>EventModel::find()</code> prepared query; <code>Tickets::availableFor()</code>/<code>TicketPricing</code>; render <code>events/show</code> bằng <code>$this-&gt;view()</code>.</li>
+<li><strong>C5 — Interface contract:</strong> PHP báo implementation không tương thích chữ ký/return type với interface. Khai báo <code>isAvailable(Event $event): bool</code> và <code>price(Event $event): int</code>, <code>return intdiv($event-&gt;price()*80,100)</code>.</li>
+<li><strong>C6 — View form trống:</strong> <code>View::render()</code> extract biến thành scope của include và đoạn controller truyền <code>&#x27;data&#x27;=&gt;[&#x27;title&#x27;=&gt;...]</code>; nếu form vẫn trống thì kiểm tra <code>$data</code> có bị ghi đè/field key sai, action có render đúng view, và biến local <code>$data</code> được giữ trong view. <code>EXTR_SKIP</code> chỉ tránh overwrite biến local, không ngăn input <code>data</code> hợp lệ.</li>
+</ul>
+<h2>5. Test matrix và evidence</h2>
+<p>PHP 8.3.6/PHP 8.2.4, <code>pdo_mysql</code> và mbstring có. Lint (<code>php -l</code>) trên toàn bộ PHP trong hai app không báo lỗi; <code>tests/product_entity_check.php</code> PASS. MariaDB 10.11 đã chạy và hai schema đã import. HTTP checks: homepage, event list/detail/login 200; sport filter chỉ hai sport events; category injection không gây SQL error; invalid event 404; GET delete 405 với <code>Allow: POST</code>; student login rồi GET admin create/attendees 403; direct config/schema 404. Entity/ticket check: standard=100000, early=80000, group=90000, seats=28. Transaction test ghi early ticket 80.000đ; duplicate, early ở mốc 3 ngày, event full và event đã diễn ra đều bị từ chối; lượt test đã được hủy. Student không hủy được registration admin (403), hủy event đã qua bị chặn. Admin invalid form 422, fake image 422, capacity dưới số registrations 422, event có attendees không bị xóa. Hai PHP process tranh capacity=1: một accepted, một rejected, tổng một registration; event test được xóa.</p>
+<table><tr><th>ID</th><th>Input / thao tác</th><th>Expected</th><th>Actual</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>T01</td><td>GET <code>/events</code> mặc định</td><td>Chỉ event tương lai; HTTP 200</td><td>Danh sách 200; sự kiện đã qua bị loại khỏi mặc định</td><td>PASS</td><td><code>evidence/clubhub-events.png</code></td></tr>
+<tr><td>T02</td><td><code>category=sport&amp;when=all</code></td><td>Chỉ event sport, kể cả khi lọc all</td><td>Chỉ hai event sport</td><td>PASS</td><td>HTTP response/content check</td></tr>
+<tr><td>T03</td><td>category=<code>x&#x27; OR 1=1</code></td><td>Bỏ qua input lạ, không SQL error</td><td>HTTP 200; danh sách bình thường</td><td>PASS</td><td>HTTP response check</td></tr>
+<tr><td>T04</td><td><code>/events/abc</code>, <code>/events/999</code></td><td>HTTP 404</td><td>Cả hai trả 404</td><td>PASS</td><td>HTTP response check</td></tr>
+<tr><td>T05</td><td>GET <code>/events/1/delete</code></td><td>HTTP 405, <code>Allow: POST</code></td><td>405; Allow là POST</td><td>PASS</td><td><code>evidence/clubhub-405.png</code> + header</td></tr>
+<tr><td>T06</td><td>Student GET <code>/events/create</code>, <code>/events/5/attendees</code></td><td>HTTP 403</td><td>Cả hai endpoint trả 403</td><td>PASS</td><td>HTTP authenticated session check</td></tr>
+<tr><td>T07</td><td>Admin invalid event input</td><td>HTTP 422, field errors</td><td>422; lỗi theo field</td><td>PASS</td><td><code>evidence/clubhub-invalid-form-422.png</code></td></tr>
+<tr><td>T08</td><td>Fake event image</td><td>Reject, no accepted upload</td><td>HTTP 422 image validation</td><td>PASS</td><td><code>evidence/clubhub-fake-upload-422.png</code></td></tr>
+<tr><td>T09</td><td>Register early ticket ≥7 days</td><td>Saved <code>price_paid</code> = 80% base</td><td>80,000đ saved and displayed; test registration then canceled</td><td>PASS</td><td><code>evidence/clubhub-my-events-earlybird.png</code></td></tr>
+<tr><td>T10</td><td>Force early ticket at 3 days</td><td>Reject unavailable ticket</td><td>Registration rejected</td><td>PASS</td><td>HTTP registration check</td></tr>
+<tr><td>T11</td><td>Register same user/event twice</td><td>Second request rejected, one row</td><td>Duplicate rejected</td><td>PASS</td><td>HTTP registration check</td></tr>
+<tr><td>T12</td><td>Register full or past event</td><td>Reject with business rule</td><td>Full and past event rejected</td><td>PASS</td><td>HTTP registration check</td></tr>
+<tr><td>T13</td><td>Student cancels admin registration</td><td>HTTP 403</td><td>HTTP 403</td><td>PASS</td><td>HTTP authenticated session check</td></tr>
+<tr><td>T14</td><td>Reduce capacity below attendee count</td><td>HTTP 422; capacity error</td><td>HTTP 422; event unchanged</td><td>PASS</td><td>HTTP update check</td></tr>
+<tr><td>T15</td><td>Delete event with registrations</td><td>Reject; event retained</td><td>Delete blocked; event retained</td><td>PASS</td><td>HTTP delete check</td></tr>
+<tr><td>T16</td><td>Direct config/schema via <code>php -S</code></td><td>No source content exposed</td><td>Both paths HTTP 404</td><td>PASS (php -S only)</td><td>HTTP response check; XAMPP pending</td></tr>
+<tr><td>T17</td><td>Two simultaneous registrations, capacity=1</td><td>At most one accepted</td><td>One accepted, one rejected, count=1</td><td>PASS</td><td>Concurrent CLI probe, test event cleaned</td></tr>
+</table>
+<p>Concurrency probe: hai PHP process đăng ký đồng thời với capacity=1; một accepted, một bị từ chối, count=1. Event/row test đã được cleanup.</p>
+<h3>MiniShop Instruction evidence/tests</h3>
+<table><tr><th>Check</th><th>Expected</th><th>Actual</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>Homepage</td><td>200</td><td>200</td><td>PASS</td><td><code>evidence/minishop-home.png</code></td></tr>
+<tr><td>Product list/search</td><td>200 and matching results</td><td>200; list rendered; search flow exercised</td><td>PASS</td><td><code>evidence/minishop-products.png</code></td></tr>
+<tr><td><code>/products/999</code></td><td>404</td><td>404</td><td>PASS</td><td>HTTP response check</td></tr>
+<tr><td>GET <code>/products/1/delete</code></td><td>405</td><td>405</td><td>PASS</td><td><code>evidence/minishop-405.png</code></td></tr>
+<tr><td>Direct <code>/config/config.php</code></td><td>No config content</td><td>404 under <code>php -S</code></td><td>PASS (php -S only)</td><td>HTTP response check</td></tr>
+<tr><td><code>product_entity_check.php</code></td><td>Valid object + invalid setter/input guarded</td><td>Expected output incl. <code>setPrice(-5)</code> rejected</td><td>PASS</td><td><code>evidence/minishop-product-entity.txt</code></td></tr>
+<tr><td>Student GET <code>/products/create</code></td><td>403</td><td>403</td><td>PASS</td><td><code>evidence/minishop-403-admin-route.png</code></td></tr>
+<tr><td>Admin create + valid JPG</td><td>Product created with image</td><td>Product #9, 450,000đ, stock 8</td><td>PASS</td><td><code>evidence/minishop-admin-create-success.png</code></td></tr>
+<tr><td>Admin update</td><td>New price/stock persisted</td><td>#9 changed to 425,000đ / stock 7</td><td>PASS</td><td><code>evidence/minishop-admin-update-success.png</code></td></tr>
+<tr><td>Invalid image upload</td><td>Reject with validation error</td><td>HTTP 422; JPG/PNG/WEBP error shown</td><td>PASS</td><td><code>evidence/minishop-invalid-upload-422.png</code></td></tr>
+<tr><td>Checkout methods</td><td>COD and transfer fees differ</td><td>COD 15,000đ; transfer 0đ at subtotal 290,000đ</td><td>PASS</td><td><code>evidence/minishop-checkout-fees.png</code></td></tr>
+<tr><td>COD order submission</td><td>Persist order, fee and total</td><td>Order #1: 290,000 + 15,000 = 305,000đ</td><td>PASS</td><td><code>evidence/minishop-order-confirmation.png</code></td></tr>
+<tr><td>XAMPP deployment checks</td><td>Config inaccessible under Apache subdirectory</td><td>Not run; current runtime is <code>php -S</code></td><td>NOT RUN</td><td>Requires XAMPP environment</td></tr>
+</table>
+<h3>Ảnh minh chứng giao diện</h3>
+<p><figure><img src="evidence/clubhub-home.png" alt="ClubHub homepage"><figcaption>ClubHub homepage</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-events.png" alt="ClubHub danh sách sự kiện"><figcaption>ClubHub danh sách sự kiện</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-event-detail.png" alt="ClubHub chi tiết sự kiện và các mức giá vé"><figcaption>ClubHub chi tiết sự kiện và các mức giá vé</figcaption></figure></p>
+<p></p>
+<p><figure><img src="evidence/clubhub-405.png" alt="ClubHub 405"><figcaption>ClubHub 405</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-home.png" alt="MiniShop homepage"><figcaption>MiniShop homepage</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-products.png" alt="MiniShop danh sách sản phẩm"><figcaption>MiniShop danh sách sản phẩm</figcaption></figure></p>
+<p></p>
+<p><figure><img src="evidence/minishop-405.png" alt="MiniShop 405"><figcaption>MiniShop 405</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-login.png" alt="ClubHub đăng nhập"><figcaption>ClubHub đăng nhập</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-attendees.png" alt="Admin xem danh sách người tham gia và doanh thu"><figcaption>Admin xem danh sách người tham gia và doanh thu</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-my-events-earlybird.png" alt="Lượt của tôi với vé sớm và giá snapshot"><figcaption>Lượt của tôi với vé sớm và giá snapshot</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-invalid-form-422.png" alt="Form sự kiện trả lỗi 422 theo field"><figcaption>Form sự kiện trả lỗi 422 theo field</figcaption></figure></p>
+<p><figure><img src="evidence/clubhub-fake-upload-422.png" alt="Upload fake image bị từ chối"><figcaption>Upload fake image bị từ chối</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-admin-create-success.png" alt="MiniShop admin tạo sản phẩm có upload ảnh thành công"><figcaption>MiniShop admin tạo sản phẩm có upload ảnh thành công</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-admin-update-success.png" alt="MiniShop admin cập nhật giá và tồn kho"><figcaption>MiniShop admin cập nhật giá và tồn kho</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-invalid-upload-422.png" alt="MiniShop từ chối file upload không phải ảnh"><figcaption>MiniShop từ chối file upload không phải ảnh</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-checkout-fees.png" alt="MiniShop checkout hiển thị phí COD và chuyển khoản"><figcaption>MiniShop checkout hiển thị phí COD và chuyển khoản</figcaption></figure></p>
+<p><figure><img src="evidence/minishop-order-confirmation.png" alt="MiniShop xác nhận đơn hàng COD"><figcaption>MiniShop xác nhận đơn hàng COD</figcaption></figure></p>
+<p><figure><img src="evidence/github-repository.png" alt="Repository GitHub và commit history của nhánh PHPLab04"><figcaption>Repository GitHub và commit history của nhánh PHPLab04</figcaption></figure></p>
+<h3>Minh chứng bổ sung cần hoàn tất</h3>
+<ol>
+<li>Ảnh terminal cho router và Product entity: hiện có kết quả kiểm tra dạng văn bản tại <code>evidence/minishop-product-entity.txt</code>; chưa có ảnh terminal riêng.</li>
+<li>Ảnh tạo sự kiện thành công trên ClubHub chưa được chụp. Các ảnh danh sách, chi tiết, lỗi validation và attendees đã có trong thư mục evidence.</li>
+<li>Ảnh repository và commit history đã được chụp trong <code>evidence/github-repository.png</code>.</li>
+</ol>
+<h2>6. Chạy ứng dụng</h2>
+<p>Xem README trong <code>../minishop-mvc/</code> và <code>../clubhub/</code>. Tạo <code>config/config.php</code> từ <code>config/config.example.php</code> cục bộ, import <code>database/schema.sql</code>, chạy PHP built-in server với <code>-t public</code>. Không commit file cấu hình thật. <code>reference-docs/</code> được ignore theo yêu cầu.</p>
+<h2>7. Hạn chế và phần cần bổ sung</h2>
+<ul>
+<li>Chưa kiểm tra riêng việc triển khai trong thư mục con bằng XAMPP/Apache; các kiểm tra HTTP hiện tại dùng PHP built-in server.</li>
+<li>Chưa có ảnh terminal cho Router và Product entity, cũng như ảnh tạo sự kiện thành công trong ClubHub.</li>
+<li>Kết quả kiểm tra sử dụng cơ sở dữ liệu local và dữ liệu mẫu của project; khi chạy trên máy khác cần import schema theo README.</li>
+</ul>
+<h2>8. GitHub &amp; Kết luận</h2>
+<p>Repository: <a href="https://github.com/nmquys/PHP-Lab/tree/PHPLab04">nmquys/PHP-Lab, nhánh PHPLab04</a>. Nhánh hiển thị một commit và đang một commit ahead, hai commits behind <code>master</code> tại thời điểm chụp. Bài thực hiện hai ứng dụng MiniShop MVC và ClubHub, tập trung vào routing, MVC, entity validation, phân quyền, upload và xử lý giao dịch. Các kết quả đã kiểm tra được trình bày trong test matrix; những giới hạn còn lại được nêu tại Mục 7. Thư mục <code>reference-docs/</code> và file cấu hình runtime không được đưa vào Git.</p>
+</body></html>

@@ -1,0 +1,8 @@
+1) Tạo OK: Bàn phím cơ K87 – 890.000 đ – còn 12
+2) Giảm giá qua setter: 850.000 đ
+3) setPrice(-5) bị chặn: Giá từ 1.000 đến 1.000.000.000 đ.
+   Giá vẫn là: 850.000 đ
+4) fromInput dữ liệu sai → object = NULL, lỗi:
+   - name: Tên sản phẩm dài 2–120 ký tự.
+   - price: Giá phải là số nguyên.
+   - qty: Số lượng từ 0 đến 100.000.
