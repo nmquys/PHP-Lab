@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^python3 - <<'PY'\nfrom zipfile import ZipFile\nfrom xml\\.etree import ElementTree as ET\nfrom pathlib import Path\n\nfile = next\\(Path\\(\"\\.\"\\)\\.glob\\(\"\\*Instruction\\*\\.docx\"\\)\\)\nwith ZipFile\\(file\\) as z:\n    root = ET\\.fromstring\\(z\\.read\\(\"word/document\\.xml\"\\)\\)\n\nns = \\{\"w\": \"http://schemas\\.openxmlformats\\.org/wordprocessingml/2006/main\"\\}\nfor p in root\\.findall\\(\"\\.//w:p\", ns\\):\n    text = \"\"\\.join\\(t\\.text or \"\" for t in p\\.findall\\(\"\\.//w:t\", ns\\)\\)\n    if text\\.strip\\(\\):\n        print\\(text\\)\nPY$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

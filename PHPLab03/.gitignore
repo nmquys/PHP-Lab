@@ -1,0 +1,26 @@
+# Giáo viên phát (không đẩy lên repo sinh viên)
+*.docx
+*.zip
+.vscode/
+
+# Bí mật máy local
+minishop/config.php
+foundit/config.php
+
+# Ảnh user upload (giữ .gitkeep và ảnh seed)
+minishop/uploads/products/*
+minishop/uploads/avatars/*
+!minishop/uploads/products/.gitkeep
+!minishop/uploads/avatars/.gitkeep
+foundit/uploads/items/*
+foundit/uploads/avatars/*
+!foundit/uploads/items/.gitkeep
+!foundit/uploads/items/seed-*
+!foundit/uploads/avatars/.gitkeep
+
+# LaTeX phụ
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.synctex.gz
